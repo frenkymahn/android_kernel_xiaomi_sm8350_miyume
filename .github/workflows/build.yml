@@ -29,7 +29,7 @@ jobs:
         run: |
           rm -rf KernelSU KernelSU-Next drivers/kernelsu
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/legacy/kernel/setup.sh" | bash -s legacy
-          find KernelSU* drivers/kernelsu -name "patch_memory.c" -exec sed -i 's/__p4d_to_phys/__pud_to_phys/g' {} + || true
+          find KernelSU* drivers/kernelsu -name "patch_memory.c" -exec sed -i 's/__p4d_to_phys(\*p4d)/__pud_to_phys(*(pud_t *)p4d)/g; s/__pud_to_phys(\*p4d)/__pud_to_phys(*(pud_t *)p4d)/g' {} + || true
           if [ ! -f fs/susfs.c ]; then
             git clone --depth=1 -b kernel-5.10 https://gitlab.com/simonpunk/susfs4ksu.git /tmp/susfs4ksu || true
             if [ -d /tmp/susfs4ksu/kernel_patches ]; then
