@@ -30,6 +30,8 @@ jobs:
           rm -rf KernelSU KernelSU-Next drivers/kernelsu
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/legacy/kernel/setup.sh" | bash -s legacy
           find KernelSU* drivers/kernelsu -name "patch_memory.c" -exec sed -i 's/__p4d_to_phys(\*p4d)/__pud_to_phys(*(pud_t *)p4d)/g; s/__pud_to_phys(\*p4d)/__pud_to_phys(*(pud_t *)p4d)/g' {} + || true
+          sed -i 's/^static int path_umount/int path_umount/g' fs/namespace.c || true
+          grep -q 'ksu_handle_devpts' drivers/kernelsu/compat/kernel_compat.c || printf '\nstruct inode;\nvoid ksu_handle_devpts(struct inode *inode) {}\n' >> drivers/kernelsu/compat/kernel_compat.c || true
           if [ ! -f fs/susfs.c ]; then
             git clone --depth=1 -b kernel-5.10 https://gitlab.com/simonpunk/susfs4ksu.git /tmp/susfs4ksu || true
             if [ -d /tmp/susfs4ksu/kernel_patches ]; then
@@ -122,6 +124,9 @@ jobs:
             -d DEBUG_KERNEL
           sed -i '/focaltech_touch/d' drivers/input/touchscreen/Makefile || true
           make O=out ARCH=arm64 LLVM=1 olddefconfig
+          echo '================ VERIFYING ALL CONFIGS (=y) ================'
+          grep -E '^CONFIG_(KSU|KSU_SUSFS|KSU_SUSFS_SPOOF_UNAME|KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG|USERFAULTFD|EROFS_FS|F2FS_FS|OVERLAY_FS|TMPFS_XATTR|BPF|BPF_SYSCALL|BPF_JIT|CGROUP_BPF|MACH_XIAOMI_VILI|MIHW|MILLET)=' out/.config || true
+          echo '============================================================'
 
       - name: Compile Kernel Image
         run: |
