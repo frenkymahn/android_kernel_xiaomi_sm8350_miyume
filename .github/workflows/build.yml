@@ -1,11 +1,13 @@
-name: Build Vili -NEXTGEN Kernel (Fast Build)
+name: Build Vili HyperOS/MIUI Kernel (KSU-Next + A17 + eBPF)
 
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build Kernel
+    name: Build Vili HyperOS Kernel
     runs-on: ubuntu-22.04
 
     steps:
@@ -20,36 +22,33 @@ jobs:
           fetch-depth: 1
           submodules: recursive
 
-      - name: Ensure KernelSU Source Exists
+      - name: Setup KernelSU-Next (legacy)
         run: |
-          if [ ! -f drivers/kernelsu/Kconfig ]; then
-            curl -LSs "https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh" | bash -
-          fi
+          rm -rf KernelSU KernelSU-Next drivers/kernelsu
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/legacy/kernel/setup.sh" | bash -s legacy
 
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev clang lld llvm python3 python-is-python3 cpio
+          sudo apt-get install -y bc bison build-essential ccache curl flex git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev clang lld llvm python3 python-is-python3 cpio
 
-      - name: Configure Kernel (All Built-in + Vili + Panic Fixes)
+      - name: Configure Kernel (HyperOS/MIUI vili + KSU-Next + A17 + eBPF)
         run: |
           rm -rf out
           mkdir -p out
           ARCH=arm64 scripts/kconfig/merge_config.sh -O out \
-            arch/arm64/configs/vendor/lahaina_QGKI.config \
+            arch/arm64/configs/vendor/lahaina-QGKI.config \
             arch/arm64/configs/vili_defconfig
           ./scripts/config --file out/.config \
-            --set-str LOCALVERSION "-NEXTGEN" \
+            --set-str LOCALVERSION "-NEXTGEN-HyperOS" \
             -d LOCALVERSION_AUTO \
-            -e KSU \
-            -e KSU_SUSFS \
             -e MACH_XIAOMI_VILI \
             -d MACH_XIAOMI_VENUS \
             -d BQ_FG_1S \
             -e QTI_BATTERY_CHARGER \
             -e SND_SOC_CS35L41 \
-            -e SND_SOC_CS35L41_I2C \
-            -d SENSORS_QTI_AMOLED_ECM \
+            -e TOUCHSCREEN_FTS \
+            -d SENSORS_QTI_AMOLED_CCM \
             -d QCOM_FSA4480_I2C \
             -d BUILD_ARM64_APPENDED_DTB_IMAGE \
             -d QCOM_MINIDUMP \
@@ -58,14 +57,43 @@ jobs:
           ./scripts/config --file out/.config \
             -d MACH_XIAOMI_VENUS \
             -d BQ_FG_1S \
-            -d SENSORS_QTI_AMOLED_ECM \
+            -d SENSORS_QTI_AMOLED_CCM \
             -d QCOM_FSA4480_I2C \
             -d BUILD_ARM64_APPENDED_DTB_IMAGE \
             -d QCOM_MINIDUMP \
-            -d MSM_MINIDUMP
+            -d MSM_MINIDUMP \
+            -e KSU \
+            -e USERFAULTFD \
+            -e TMPFS_XATTR \
+            -e TMPFS_POSIX_ACL \
+            -e DEVTMPFS \
+            -e DEVTMPFS_MOUNT \
+            -e F2FS_FS \
+            -e F2FS_FS_COMPRESSION \
+            -e F2FS_FS_LZ4 \
+            -e F2FS_FS_ZSTD \
+            -e EROFS_FS \
+            -e EROFS_FS_ZIP \
+            -e OVERLAY_FS \
+            -e FUSE_FS \
+            -e INCREMENTAL_FS \
+            -e BPF \
+            -e BPF_SYSCALL \
+            -e BPF_JIT \
+            -e BPF_JIT_ALWAYS_ON \
+            -e CGROUP_BPF \
+            -e NET_CLS_BPF \
+            -e NET_ACT_BPF \
+            -e MIHW \
+            -e MILLET_CORE \
+            -e MILLET_HS \
+            -e MILLET_PKG \
+            -e MILLET_CGROUP \
+            -d DEBUG_INFO \
+            -d DEBUG_KERNEL
           make O=out ARCH=arm64 olddefconfig
 
-      - name: Compile Pure Image
+      - name: Compile Kernel Image
         run: |
           make -j$(nproc --all) O=out ARCH=arm64 Image \
             CC=clang \
@@ -74,22 +102,16 @@ jobs:
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             LLVM=1 \
             LLVM_IAS=1
-          test -f out/arch/arm64/boot/Image || (echo "ERROR: Pure Image not generated!" && exit 1)
+          test -f out/arch/arm64/boot/Image || (echo "ERROR: Image not generated!" && exit 1)
 
-      - name: Package Pure Image with AnyKernel3
+      - name: Package Flashable Zip with RED AnyKernel3 (dtb + dtbo)
         run: |
-          rm -rf AnyKernel3 vili-NEXTGEN-Final.zip
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
-          rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/modules AnyKernel3/patch AnyKernel3/ramdisk
-          cp -f out/arch/arm64/boot/Image AnyKernel3/Image
-          sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
-          sed -i 's/block=\/dev\/block\/platform\/omap\/omap_hsmmc.0\/by-name\/boot;/block=auto;/g' AnyKernel3/anykernel.sh
-          sed -i 's/is_slot_device=0;/is_slot_device=auto;/g' AnyKernel3/anykernel.sh
-          (cd AnyKernel3 && zip -r9 ../vili-NEXTGEN-Final.zip . -x "*.git*" "README.md" "*placeholder*")
-          unzip -l vili-NEXTGEN-Final.zip
+          cp -f out/arch/arm64/boot/Image AnyKernel3_RED/Image
+          cd AnyKernel3_RED && zip -r9 ../NEXTGEN-Miyume-Vili-HyperOS-KSU-Next-A17.zip * -x "*.git*"
+          cd .. && ls -lh NEXTGEN-Miyume-Vili-HyperOS-KSU-Next-A17.zip
 
       - name: Upload Kernel Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: vili-NEXTGEN-Final
-          path: vili-NEXTGEN-Final.zip
+          name: NEXTGEN-Miyume-Vili-HyperOS-KSU-Next-A17
+          path: NEXTGEN-Miyume-Vili-HyperOS-KSU-Next-A17.zip
