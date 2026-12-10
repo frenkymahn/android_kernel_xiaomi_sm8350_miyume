@@ -70,7 +70,6 @@ jobs:
             -d BUILD_ARM64_APPENDED_DTB_IMAGE \
             -d QCOM_MINIDUMP \
             -d MSM_MINIDUMP
-          sed -i 's/=m$/=y/g' out/.config
           ./scripts/config --file out/.config \
             -d MACH_XIAOMI_VENUS \
             -d BQ_FG_1S \
