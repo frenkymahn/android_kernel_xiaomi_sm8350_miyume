@@ -60,6 +60,7 @@ jobs:
             -e QTI_BATTERY_CHARGER \
             -e SND_SOC_CS35L41 \
             -e TOUCHSCREEN_FTS \
+            -d TOUCHSCREEN_FOCALTECH \
             -d SENSORS_QTI_AMOLED_CCM \
             -d QCOM_FSA4480_I2C \
             -d BUILD_ARM64_APPENDED_DTB_IMAGE \
@@ -117,7 +118,7 @@ jobs:
             -e MILLET_CGROUP \
             -d DEBUG_INFO \
             -d DEBUG_KERNEL
-          make O=out ARCH=arm64 olddefconfig
+          yes "" | make O=out ARCH=arm64 oldconfig && make O=out ARCH=arm64 olddefconfig
 
       - name: Compile Kernel Image
         run: |
