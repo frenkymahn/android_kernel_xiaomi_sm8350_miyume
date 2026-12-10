@@ -129,7 +129,7 @@ jobs:
 
       - name: Compile Kernel Image
         run: |
-          yes "" | make -j$(nproc --all) O=out ARCH=arm64 Image \
+          yes "" | make -j$(nproc --all) O=out ARCH=arm64 Image modules \
             CC=clang \
             CLANG_TRIPLE=aarch64-linux-gnu- \
             CROSS_COMPILE=aarch64-linux-gnu- \
