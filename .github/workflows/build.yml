@@ -61,6 +61,8 @@ jobs:
             -e SND_SOC_CS35L41 \
             -e TOUCHSCREEN_FTS \
             -d TOUCHSCREEN_FOCALTECH \
+            -d TOUCHSCREEN_FOCALTECH_TOUCH \
+            -d TOUCHSCREEN_FTS_MI \
             -d SENSORS_QTI_AMOLED_CCM \
             -d QCOM_FSA4480_I2C \
             -d BUILD_ARM64_APPENDED_DTB_IMAGE \
@@ -118,11 +120,12 @@ jobs:
             -e MILLET_CGROUP \
             -d DEBUG_INFO \
             -d DEBUG_KERNEL
-          yes "" | make O=out ARCH=arm64 oldconfig && make O=out ARCH=arm64 olddefconfig
+          sed -i '/focaltech_touch/d' drivers/input/touchscreen/Makefile || true
+          make O=out ARCH=arm64 LLVM=1 olddefconfig
 
       - name: Compile Kernel Image
         run: |
-          make -j$(nproc --all) O=out ARCH=arm64 Image \
+          yes "" | make -j$(nproc --all) O=out ARCH=arm64 Image \
             CC=clang \
             CLANG_TRIPLE=aarch64-linux-gnu- \
             CROSS_COMPILE=aarch64-linux-gnu- \
