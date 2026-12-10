@@ -94,6 +94,17 @@ jobs:
             -e KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
             -e KSU_SUSFS_OPEN_REDIRECT \
             -e USERFAULTFD \
+            -e HAVE_ARCH_USERFAULTFD_MINOR \
+            -e ANDROID_BINDERFS \
+            -e ANDROID_BINDER_IPC \
+            -e LRU_GEN \
+            -e LRU_GEN_ENABLED \
+            -e PSI \
+            -e MEMCG \
+            -e CGROUPS \
+            -e CGROUP_FREEZER \
+            -e BPF_STREAM_PARSER \
+            -e NETFILTER_XT_MATCH_BPF \
             -e TMPFS_XATTR \
             -e TMPFS_POSIX_ACL \
             -e DEVTMPFS \
@@ -122,6 +133,7 @@ jobs:
             -d DEBUG_INFO \
             -d DEBUG_KERNEL
           sed -i '/focaltech_touch/d' drivers/input/touchscreen/Makefile || true
+          echo 'ccflags-y += -I$(srctree)/drivers/pinctrl' >> techpack/audio/soc/Makefile || true
           make O=out ARCH=arm64 LLVM=1 olddefconfig
           echo '================ VERIFYING ALL CONFIGS (=y) ================'
           grep -E '^CONFIG_(KSU|KSU_SUSFS|KSU_SUSFS_SPOOF_UNAME|KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG|USERFAULTFD|EROFS_FS|F2FS_FS|OVERLAY_FS|TMPFS_XATTR|BPF|BPF_SYSCALL|BPF_JIT|CGROUP_BPF|MACH_XIAOMI_VILI|MIHW|MILLET)=' out/.config || true
