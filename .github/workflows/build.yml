@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Build Vili HyperOS Kernel
@@ -126,14 +129,15 @@ jobs:
             LLVM_IAS=1
           test -f out/arch/arm64/boot/Image || (echo "ERROR: Image not generated!" && exit 1)
 
-      - name: Package Flashable Zip with RED AnyKernel3 (dtb + dtbo)
+      - name: Package Single Direct Flashable Zip (RED dtb + dtbo)
         run: |
           cp -f out/arch/arm64/boot/Image AnyKernel3_RED/Image
           cd AnyKernel3_RED && zip -r9 ../NEXTGEN-Miyume-Vili-HyperOS-KSU-Next-SUSFS-A17.zip * -x "*.git*"
           cd .. && ls -lh NEXTGEN-Miyume-Vili-HyperOS-KSU-Next-SUSFS-A17.zip
 
-      - name: Upload Kernel Artifact
-        uses: actions/upload-artifact@v4
+      - name: Publish Direct Single Zip to GitHub Releases
+        uses: softprops/action-gh-release@v2
         with:
-          name: NEXTGEN-Miyume-Vili-HyperOS-KSU-Next-SUSFS-A17
-          path: NEXTGEN-Miyume-Vili-HyperOS-KSU-Next-SUSFS-A17.zip
+          tag_name: latest-hyperos-vili
+          name: NEXTGEN Miyume Vili HyperOS (KSU-Next + SUSFS + A17)
+          files: NEXTGEN-Miyume-Vili-HyperOS-KSU-Next-SUSFS-A17.zip
