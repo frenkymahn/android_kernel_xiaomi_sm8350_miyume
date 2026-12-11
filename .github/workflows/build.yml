@@ -135,6 +135,7 @@ jobs:
             -d DEBUG_KERNEL
           sed -i '/focaltech_touch/d' drivers/input/touchscreen/Makefile || true
           sed -i 's|#include "core.h"|#include "../../../drivers/pinctrl/core.h"|g; s|#include "pinctrl-utils.h"|#include "../../../drivers/pinctrl/pinctrl-utils.h"|g' techpack/audio/soc/pinctrl-wcd.c techpack/audio/soc/pinctrl-lpi.c || true
+          sed -i 's|#include <soc/internal.h>|#include "../../../drivers/base/regmap/internal.h"|g' techpack/audio/soc/regmap-swr.c || true
           make O=out ARCH=arm64 LLVM=1 olddefconfig
           echo '================ VERIFYING ALL CONFIGS (=y) ================'
           grep -E '^CONFIG_(KSU|KSU_SUSFS|KSU_SUSFS_SPOOF_UNAME|KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG|USERFAULTFD|EROFS_FS|F2FS_FS|OVERLAY_FS|TMPFS_XATTR|BPF|BPF_SYSCALL|BPF_JIT|CGROUP_BPF|MACH_XIAOMI_VILI|MIHW|MILLET)=' out/.config || true
