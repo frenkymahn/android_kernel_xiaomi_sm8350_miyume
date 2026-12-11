@@ -146,6 +146,7 @@ jobs:
                     find kernelsu/ drivers/kernelsu -name "patch_memory.c" -exec sed -i -e 's/__p4d_to_phys(\*p4d)/__pgd_to_phys(*(pgd_t *)p4d)/g' -e 's/pud_to_phys(\*p4d)/pud_to_phys(*(pud_t *)p4d)/g' {} + || true
           sed -i 's/=m$/=y/g' out/.config
           python3 -c 'import glob; [open(f,"w").write(open(f).read().replace("__p4d_to_phys(*p4d)","__pgd_to_phys(*(pgd_t *)p4d)").replace("pud_to_phys(*p4d)","pud_to_phys(*(pud_t *)p4d)")) for f in glob.glob("**/patch_memory.c",recursive=True)]'
+          scripts/config --file out/.config -d TOUCHSCREEN_FOCALTECH_SPI -d TOUCHSCREEN_FOCALTECH
           make O=out ARCH=arm64 LLVM=1 olddefconfig
           echo "========= VERIFYING ALL CONFIGS (+y) ========="
           grep -E "^CONFIG_(LOCALVERSION|KSU|KSU_SUSFS|KSU_SUSFS_SPOOF_UNAME|KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG|KSU_SUSFS_SUS_MAP|QTI_BATTERY_CHARGER|QCOM_SCM|USERFAULTFD|EROFS_FS|F2FS_FS|OVERLAY_FS|TMPFS_XATTR|BPF|BPF_SYSCALL|BPF_JIT|CGROUP_BPF|MACH_XIAOMI_VILI|MIHW|MILLET)=" out/.config || true
