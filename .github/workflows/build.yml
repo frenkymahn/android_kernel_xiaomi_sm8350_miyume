@@ -139,7 +139,6 @@ jobs:
           scripts/config --file out/.config -e QGKI_SYSTEM
           scripts/config --file out/.config --set-val QCOM_WATCHDOG_BARK_TIME 20000
           scripts/config --file out/.config --set-val QCOM_WATCHDOG_PET_TIME 15000
-          scripts/config --file out/.config -d LTO_CLANG_FULL
           scripts/config --file out/.config -e LTO_CLANG_THIN
     
           sed -i '/CONFIG_RELR/d' out/.config && echo '# CONFIG_RELR is not set' >> out/.config
