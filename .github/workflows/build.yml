@@ -57,7 +57,7 @@ jobs:
           mkdir -p out
           cp arch/arm64/configs/vili_hoshinoneko_defconfig out/.config
           scripts/config --file out/.config \
-            -d CFI_CLANG -d CFI_PERMISSIVE -d SHADOW_CALL_STACK -d ARM64_PTR_AUTH \
+                \
             -e USERFAULTFD -e LRU_GEN -e LRU_GEN_ENABLED \
             -e F2FS_FS_COMPRESSION -e F2FS_FS_LZ4 -e F2FS_FS_LZ4HC \
             -e DEVTMPFS -e DEVTMPFS_MOUNT -e BPF_STREAM_PARSER -e EXFAT_FS \
