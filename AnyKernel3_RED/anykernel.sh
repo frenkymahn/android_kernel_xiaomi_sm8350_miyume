@@ -1,59 +1,45 @@
 ### AnyKernel3 Ramdisk Mod Script
 ## osm0sis @ xda-developers
+## LAHAINA (SM8350 5.4 GKI) - Xiaomi 11T Pro (vili)
 
 ### AnyKernel setup
 # global properties
 properties() { '
-kernel.string=5.4.302-NEXTGEN Kernel (KSU-Next v3.4.2-legacy [33355-5] SUSFS) by FrenkyMahn
-do.devicecheck=1
+kernel.string=NEXTGEN Miyume Kernel For Vili (SM8350)
+do.devicecheck=0
 do.modules=0
-do.systemless=1
+do.systemless=0
 do.cleanup=1
 do.cleanuponabort=0
-device.name1=Xiaomi 11T Pro
-device.name2=milahaina
-device.name3=vili
-supported.versions=11.0-17.0
+device.name1=vili
+device.name2=lahaina
+device.name3=Xiaomi 11T Pro
+device.name4=
+device.name5=
+supported.versions=
 supported.patchlevels=
 supported.vendorpatchlevels=
 '; } # end properties
 
 ### AnyKernel install
 ## boot shell variables
-BLOCK=boot;
-IS_SLOT_DEVICE=1;
-RAMDISK_COMPRESSION=auto;
-PATCH_VBMETA_FLAG=auto;
+block=boot;
+is_slot_device=auto;
+ramdisk_compression=auto;
+patch_vbmeta_flag=auto;
+no_magisk_check=1;
 
 # import functions/variables and setup patching - see for reference (DO NOT REMOVE)
-. tools/ak3-core.sh && passthrough;
+. tools/ak3-core.sh;
+AKHOME="${AKHOME:-$(pwd)}";
 
-# boot install - MIUI/HyperOS: replace kernel in boot partition.
+# LAHAINA devices are boot image v3 (separate vendor_boot), no init_boot
+# partition. Single-variant Image in the zip root.
+if [ ! -f "$AKHOME/Image" ]; then
+  abort "-> No kernel Image found in this zip! Aborting."
+fi
+
+# boot install
 dump_boot;
-
 write_boot;
 ## end boot install
-
-## vendor_boot - flash our DTB + empty modules.load (fix slow boot)
-BLOCK=vendor_boot;
-IS_SLOT_DEVICE=1;
-RAMDISK_COMPRESSION=auto;
-PATCH_VBMETA_FLAG=auto;
-
-reset_ak;
-
-split_boot;
-unpack_ramdisk;
-
-# Empty modules.load - all drivers are built-in to our kernel.
-# Stock modules.load has .ko files with wrong vermagic (5.4.274 vs
-# our 5.4.302). Each failed load attempt times out, causing 2-3 min
-# delay at MI logo before boot animation starts.
-# Clear both paths - init checks lib/modules/modules.load AND
-# lib/modules/5.4-gki/modules.load
-find $AKHOME/ramdisk/lib/modules -name "modules.load" -exec sh -c 'echo -n > {}' \;
-find $AKHOME/ramdisk/lib/modules -name "modules.dep" -exec sh -c 'echo -n > {}' \;
-
-repack_ramdisk;
-flash_boot;
-## end vendor_boot install
