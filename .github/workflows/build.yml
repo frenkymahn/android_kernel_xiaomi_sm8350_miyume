@@ -31,7 +31,18 @@ jobs:
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/legacy/kernel/setup.sh" | bash -s legacy
           find KernelSU* drivers/kernelsu -name "patch_memory.c" -exec sed -i 's/_pud_to_phys(\*p4d)/_pud_to_phys(*(pud_t *)p4d)/g; s/_pud_to_phys(\*p4d)/_pud_to_phys(*(pud_t *)p4d)/g' {} + || true
           sed -i 's/static int path_umount/int path_umount/g' fs/namespace.c || true
-          grep -q 'ksu_handle_devpts' drivers/kernelsu/compat/kernel_compat.c || printf '\nstruct inode;\nvoid ksu_handle_devpts(struct inode *inode) {}\n' >> drivers/kernelsu/compat/kernel_compat.c || true
+          cat << 'SYM_EOF' >> drivers/kernelsu/compat/kernel_compat.c
+#include <linux/jump_label.h>
+#include <linux/types.h>
+struct inode;
+void ksu_handle_devpts(struct inode *inode) {}
+DEFINE_STATIC_KEY_TRUE(ksu_is_init_rc_hook_enabled);
+DEFINE_STATIC_KEY_TRUE(ksu_is_input_hook_enabled);
+void ksu_handle_vfs_fstat(int fd, loff_t *kstat_size_ptr) {}
+bool susfs_is_current_ksu_domain(void) { return false; }
+u32 susfs_ksu_sid = 0;
+u32 susfs_priv_app_sid = 0;
+SYM_EOF
           if [ -f fs/susfs.c ] && [ -f drivers/kernelsu/Kconfig ]; then
             cat << 'KSU_EOF' >> drivers/kernelsu/Kconfig
 
