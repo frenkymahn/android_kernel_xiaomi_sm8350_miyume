@@ -41,12 +41,12 @@ jobs:
             printf '\nmenu "SUSFS in KernelSU"\nconfig KSU_SUSFS\n\tbool "KernelSU addon - SUSFS"\n\tdepends on KSU\n\tdefault y\nconfig KSU_SUSFS_SUS_PATH\n\tbool "SUS_PATH"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_SUS_MOUNT\n\tbool "SUS_MOUNT"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT\n\tbool "AUTO_ADD_SUS_KSU_DEFAULT_MOUNT"\n\tdepends on KSU_SUSFS_SUS_MOUNT\n\tdefault y\nconfig KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT\n\tbool "AUTO_ADD_SUS_BIND_MOUNT"\n\tdepends on KSU_SUSFS_SUS_MOUNT\n\tdefault y\nconfig KSU_SUSFS_SUS_KSTAT\n\tbool "SUS_KSTAT"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_SUS_OVERLAYFS\n\tbool "SUS_OVERLAYFS"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_TRY_UMOUNT\n\tbool "TRY_UMOUNT"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT\n\tbool "AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT"\n\tdepends on KSU_SUSFS_TRY_UMOUNT\n\tdefault y\nconfig KSU_SUSFS_SPOOF_UNAME\n\tbool "SPOOF_UNAME"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_ENABLE_LOG\n\tbool "ENABLE_LOG"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS\n\tbool "HIDE_KSU_SUSFS_SYMBOLS"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG\n\tbool "SPOOF_CMDLINE_OR_BOOTCONFIG"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_OPEN_REDIRECT\n\tbool "OPEN_REDIRECT"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_SUS_SU\n\tbool "SUS_SU"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_SUS_MAP\n\tbool "SUS_MAP"\n\tdepends on KSU_SUSFS\n\tdefault y\nendmenu\n\n' >> drivers/kernelsu/Kconfig
           fi
 
-      - name: Install Dependencies & AOSP Clang (r547379)
+      - name: Install Dependencies & AOSP Clang (r510928)
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3 cpio wget tar
           mkdir -p $HOME/clang
-          wget -q https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz -O /tmp/clang.tar.gz
+          wget -q https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r510928.tar.gz -O /tmp/clang.tar.gz
           tar -xzf /tmp/clang.tar.gz -C $HOME/clang
           rm -f /tmp/clang.tar.gz
           echo "$HOME/clang/bin" >> $GITHUB_PATH
@@ -143,6 +143,8 @@ jobs:
           scripts/config --file out/.config -e LTO_CLANG_THIN
     
           sed -i '/CONFIG_RELR/d' out/.config && echo '# CONFIG_RELR is not set' >> out/.config
+                    find kernelsu/ drivers/kernelsu -name "patch_memory.c" -exec sed -i -e 's/__p4d_to_phys(\*p4d)/__pgd_to_phys(*(pgd_t *)p4d)/g' -e 's/pud_to_phys(\*p4d)/pud_to_phys(*(pud_t *)p4d)/g' {} + || true
+          sed -i 's/=m$/=y/g' out/.config
           make O=out ARCH=arm64 LLVM=1 olddefconfig
           echo "========= VERIFYING ALL CONFIGS (+y) ========="
           grep -E "^CONFIG_(LOCALVERSION|KSU|KSU_SUSFS|KSU_SUSFS_SPOOF_UNAME|KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG|KSU_SUSFS_SUS_MAP|QTI_BATTERY_CHARGER|QCOM_SCM|USERFAULTFD|EROFS_FS|F2FS_FS|OVERLAY_FS|TMPFS_XATTR|BPF|BPF_SYSCALL|BPF_JIT|CGROUP_BPF|MACH_XIAOMI_VILI|MIHW|MILLET)=" out/.config || true
