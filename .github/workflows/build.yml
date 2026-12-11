@@ -61,7 +61,7 @@ jobs:
             -e USERFAULTFD -e LRU_GEN -e LRU_GEN_ENABLED \
             -e F2FS_FS_COMPRESSION -e F2FS_FS_LZ4 -e F2FS_FS_LZ4HC \
             -e DEVTMPFS -e DEVTMPFS_MOUNT -e BPF_STREAM_PARSER -e EXFAT_FS \
-            -e BQ2597X -e UFSGKI -e MI_UFS_FFU -e UFS_WB -e DRM_MSM
+            -e BQ2597X -e UFSGKI -e MI_UFS_FFU -e UFS_WB -d DRM_MSM -e KPROBES -e HAVE_KPROBES -e KRETPROBES
           ./scripts/config --file out/.config \
             --set-str LOCALVERSION "-NEXTGEN" \
             -d LOCALVERSION_AUTO \
