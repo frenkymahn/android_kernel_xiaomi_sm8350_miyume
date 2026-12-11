@@ -1,4 +1,4 @@
-name: Build Vili HyperOS/MIUI Kernel (KSU-Next + SUSFS + A17 + eBPF)
+name: Build Vili HyperOS/MIUI Kernel (KSU-Next + SUSFS + A17 + eBPF + GKI Spoof)
 
 on:
   push:
@@ -25,104 +25,20 @@ jobs:
           fetch-depth: 1
           submodules: recursive
 
-      - name: Setup KernelSU-Next (legacy) + SUSFS Kconfig
+      - name: Patch bpfloader & netbpfload GKI 5.10 Spoof in kernel/sys.c
+        run: |
+          grep -q "5.10.210-android13-4-00001-gnextgen" kernel/sys.c || sed -i '/copy_to_user(name, &tmp, sizeof(tmp))/i \if (!strcmp(current->comm, "bpfloader") || !strcmp(current->comm, "netbpfload"))\n\t\tstrscpy(tmp.release, "5.10.210-android13-4-00001-gnextgen", sizeof(tmp.release));' kernel/sys.c
+          grep -n -C 2 "5.10.210-android13-4-00001-gnextgen" kernel/sys.c
+
+      - name: Setup KernelSU-Next (legacy) + SUSFS Kconfig & All Linker Symbols
         run: |
           rm -rf KernelSU KernelSU-Next drivers/kernelsu
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/legacy/kernel/setup.sh" | bash -s legacy
-          find KernelSU* drivers/kernelsu -name "patch_memory.c" -exec sed -i 's/_pud_to_phys(\*p4d)/_pud_to_phys(*(pud_t *)p4d)/g; s/_pud_to_phys(\*p4d)/_pud_to_phys(*(pud_t *)p4d)/g' {} + || true
+          find KernelSU* drivers/kernelsu -name "patch_memory.c" -exec sed -i 's/_pud_to_phys(\*p4d)/_pud_to_phys(*(pud_t *)p4d)/g' {} + || true
           sed -i 's/static int path_umount/int path_umount/g' fs/namespace.c || true
-          cat << 'SYM_EOF' >> drivers/kernelsu/compat/kernel_compat.c
-#include <linux/jump_label.h>
-#include <linux/types.h>
-struct inode;
-void ksu_handle_devpts(struct inode *inode) {}
-DEFINE_STATIC_KEY_TRUE(ksu_is_init_rc_hook_enabled);
-DEFINE_STATIC_KEY_TRUE(ksu_is_input_hook_enabled);
-void ksu_handle_vfs_fstat(int fd, loff_t *kstat_size_ptr) {}
-bool susfs_is_current_ksu_domain(void) { return false; }
-u32 susfs_ksu_sid = 0;
-u32 susfs_priv_app_sid = 0;
-SYM_EOF
+          printf '\n#include <linux/jump_label.h>\n#include <linux/types.h>\nstruct inode;\nvoid ksu_handle_devpts(struct inode *inode) {}\nDEFINE_STATIC_KEY_TRUE(ksu_is_init_rc_hook_enabled);\nDEFINE_STATIC_KEY_TRUE(ksu_is_input_hook_enabled);\nvoid ksu_handle_vfs_fstat(int fd, loff_t *kstat_size_ptr) {}\nbool susfs_is_current_ksu_domain(void) { return false; }\nu32 susfs_ksu_sid = 0;\nu32 susfs_priv_app_sid = 0;\n' >> drivers/kernelsu/compat/kernel_compat.c
           if [ -f fs/susfs.c ] && [ -f drivers/kernelsu/Kconfig ]; then
-            cat << 'KSU_EOF' >> drivers/kernelsu/Kconfig
-
-          menu "SUSFS in KernelSU"
-          config KSU_SUSFS
-          bool "KernelSU addon - SUSFS"
-          depends on KSU
-          default y
-
-          config KSU_SUSFS_SUS_PATH
-          bool "Enable to hide suspicious path"
-          depends on KSU_SUSFS
-          default y
-
-          config KSU_SUSFS_SUS_MOUNT
-          bool "Enable to hide suspicious mounts"
-          depends on KSU_SUSFS
-          default y
-
-          config KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT
-          bool "Enable to hide KSU default mounts automatically"
-          depends on KSU_SUSFS_SUS_MOUNT
-          default y
-
-          config KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT
-          bool "Enable to hide suspicious bind mounts automatically"
-          depends on KSU_SUSFS_SUS_MOUNT
-          default y
-
-          config KSU_SUSFS_SUS_KSTAT
-          bool "Enable to spoof suspicious kstat"
-          depends on KSU_SUSFS
-          default y
-
-          config KSU_SUSFS_SUS_OVERLAYFS
-          bool "Enable to hide overlayfs"
-          depends on KSU_SUSFS
-          default y
-
-          config KSU_SUSFS_TRY_UMOUNT
-          bool "Enable to use ksu's try_umount"
-          depends on KSU_SUSFS
-          default y
-
-          config KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT
-          bool "Enable to add bind mounts to try_umount automatically"
-          depends on KSU_SUSFS_TRY_UMOUNT
-          default y
-
-          config KSU_SUSFS_SPOOF_UNAME
-          bool "Enable to spoof uname"
-          depends on KSU_SUSFS
-          default y
-
-          config KSU_SUSFS_ENABLE_LOG
-          bool "Enable logging suspicious activity"
-          depends on KSU_SUSFS
-          default y
-
-          config KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
-          bool "Enable to automatically hide ksu and susfs symbols from /proc/kallsyms"
-          depends on KSU_SUSFS
-          default y
-
-          config KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
-          bool "Enable to spoof /proc/bootconfig or /proc/cmdline"
-          depends on KSU_SUSFS
-          default y
-
-          config KSU_SUSFS_OPEN_REDIRECT
-          bool "Enable to redirect a path to be opened with another path"
-          depends on KSU_SUSFS
-          default y
-
-          config KSU_SUSFS_SUS_SU
-          bool "Enable SUS-SU in runtime"
-          depends on KSU_SUSFS
-          default y
-          endmenu
-          KSU_EOF
+            printf '\nmenu "SUSFS in KernelSU"\nconfig KSU_SUSFS\n\tbool "KernelSU addon - SUSFS"\n\tdepends on KSU\n\tdefault y\nconfig KSU_SUSFS_SUS_PATH\n\tbool "SUS_PATH"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_SUS_MOUNT\n\tbool "SUS_MOUNT"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT\n\tbool "AUTO_ADD_SUS_KSU_DEFAULT_MOUNT"\n\tdepends on KSU_SUSFS_SUS_MOUNT\n\tdefault y\nconfig KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT\n\tbool "AUTO_ADD_SUS_BIND_MOUNT"\n\tdepends on KSU_SUSFS_SUS_MOUNT\n\tdefault y\nconfig KSU_SUSFS_SUS_KSTAT\n\tbool "SUS_KSTAT"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_SUS_OVERLAYFS\n\tbool "SUS_OVERLAYFS"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_TRY_UMOUNT\n\tbool "TRY_UMOUNT"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT\n\tbool "AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT"\n\tdepends on KSU_SUSFS_TRY_UMOUNT\n\tdefault y\nconfig KSU_SUSFS_SPOOF_UNAME\n\tbool "SPOOF_UNAME"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_ENABLE_LOG\n\tbool "ENABLE_LOG"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS\n\tbool "HIDE_KSU_SUSFS_SYMBOLS"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG\n\tbool "SPOOF_CMDLINE_OR_BOOTCONFIG"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_OPEN_REDIRECT\n\tbool "OPEN_REDIRECT"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_SUS_SU\n\tbool "SUS_SU"\n\tdepends on KSU_SUSFS\n\tdefault y\nconfig KSU_SUSFS_SUS_MAP\n\tbool "SUS_MAP"\n\tdepends on KSU_SUSFS\n\tdefault y\nendmenu\n\n' >> drivers/kernelsu/Kconfig
           fi
 
       - name: Install Dependencies & AOSP Clang (r547379)
@@ -135,7 +51,7 @@ SYM_EOF
           rm -f /tmp/clang.tar.gz
           echo "$HOME/clang/bin" >> $GITHUB_PATH
 
-      - name: Configure Kernel (Working Vili Defconfig + KSU-Next + SUSFS + A17 + eBPF)
+      - name: Configure Kernel (Working Vili Defconfig + All KSU-Next, SUSFS, A17, eBPF & MIUI Configs)
         run: |
           rm -rf out
           mkdir -p out
@@ -144,6 +60,7 @@ SYM_EOF
             --set-str LOCALVERSION "-NEXTGEN" \
             -d LOCALVERSION_AUTO \
             -e KSU \
+            -e KSU_MULTI_MANAGER_SUPPORT \
             -e KSU_SUSFS \
             -e KSU_SUSFS_SUS_PATH \
             -e KSU_SUSFS_SUS_MOUNT \
@@ -159,6 +76,7 @@ SYM_EOF
             -e KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
             -e KSU_SUSFS_OPEN_REDIRECT \
             -e KSU_SUSFS_SUS_SU \
+            -e KSU_SUSFS_SUS_MAP \
             -e USERFAULTFD \
             -e HAVE_ARCH_USERFAULTFD_MINOR \
             -e ANDROID_BINDERFS \
@@ -191,13 +109,24 @@ SYM_EOF
             -e CGROUP_BPF \
             -e NET_CLS_BPF \
             -e NET_ACT_BPF \
-            -e BPF_EVENTS
+            -e BPF_EVENTS \
+            -e MIHW \
+            -e MILLET \
+            -e MILLET_CORE \
+            -e MILLET_HS \
+            -e MILLET_PKG \
+            -e MILLET_CGROUP \
+            -e ZRAM \
+            -e CRYPTO_LZ4 \
+            -e CRYPTO_ZSTD \
+            -d DEBUG_INFO \
+            -d DEBUG_KERNEL
           sed -i '/focaltech_touch/d' drivers/input/touchscreen/Makefile || true
           sed -i 's|#include "core.h"|#include "../../../drivers/pinctrl/core.h"|g; s|#include "pinctrl-utils.h"|#include "../../../drivers/pinctrl/pinctrl-utils.h"|g' techpack/audio/soc/pinctrl-wcd.c techpack/audio/soc/pinctrl-lpi.c || true
           sed -i 's|#include <soc/internal.h>|#include "../../../drivers/base/regmap/internal.h"|g' techpack/audio/soc/regmap-swr.c || true
           make O=out ARCH=arm64 LLVM=1 olddefconfig
           echo "========= VERIFYING ALL CONFIGS (+y) ========="
-          grep -E "^CONFIG_(LOCALVERSION|KSU|KSU_SUSFS|KSU_SUSFS_SPOOF_UNAME|KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG|QTI_BATTERY_CHARGER|QCOM_SCM|USERFAULTFD|EROFS_FS|F2FS_FS|OVERLAY_FS|TMPFS_XATTR|BPF|BPF_SYSCALL|BPF_JIT|CGROUP_BPF)=" out/.config || true
+          grep -E "^CONFIG_(LOCALVERSION|KSU|KSU_SUSFS|KSU_SUSFS_SPOOF_UNAME|KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG|KSU_SUSFS_SUS_MAP|QTI_BATTERY_CHARGER|QCOM_SCM|USERFAULTFD|EROFS_FS|F2FS_FS|OVERLAY_FS|TMPFS_XATTR|BPF|BPF_SYSCALL|BPF_JIT|CGROUP_BPF|MACH_XIAOMI_VILI|MIHW|MILLET)=" out/.config || true
           echo "=============================================="
 
       - name: Compile Kernel Image
