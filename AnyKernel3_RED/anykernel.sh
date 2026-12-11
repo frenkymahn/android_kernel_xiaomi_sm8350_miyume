@@ -33,27 +33,3 @@ dump_boot;
 
 write_boot;
 ## end boot install
-
-## vendor_boot — flash our DTB + empty modules.load (fix slow boot)
-BLOCK=vendor_boot;
-IS_SLOT_DEVICE=1;
-RAMDISK_COMPRESSION=auto;
-PATCH_VBMETA_FLAG=auto;
-
-reset_ak;
-
-split_boot;
-unpack_ramdisk;
-
-# Empty modules.load — all drivers are built-in to our kernel.
-# Stock modules.load has .ko files with wrong vermagic (5.4.274 vs
-# our 5.4.302). Each failed load attempt times out, causing 2-3 min
-# delay at MI logo before boot animation starts.
-# Clear both paths — init checks lib/modules/modules.load AND
-# lib/modules/5.4-gki/modules.load
-find $AKHOME/ramdisk/lib/modules -name "modules.load" -exec sh -c 'echo -n > {}' \;
-find $AKHOME/ramdisk/lib/modules -name "modules.dep" -exec sh -c 'echo -n > {}' \;
-
-repack_ramdisk;
-flash_boot;
-## end vendor_boot install

@@ -25,20 +25,93 @@ jobs:
           fetch-depth: 1
           submodules: recursive
 
-      - name: Setup KernelSU-Next (legacy) + SUSFS
+      - name: Setup KernelSU-Next (legacy) + SUSFS Kconfig
         run: |
           rm -rf KernelSU KernelSU-Next drivers/kernelsu
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/legacy/kernel/setup.sh" | bash -s legacy
-          find KernelSU* drivers/kernelsu -name "patch_memory.c" -exec sed -i 's/__p4d_to_phys(\*p4d)/__pud_to_phys(*(pud_t *)p4d)/g; s/__pud_to_phys(\*p4d)/__pud_to_phys(*(pud_t *)p4d)/g' {} + || true
-          sed -i 's/^static int path_umount/int path_umount/g' fs/namespace.c || true
+          find KernelSU* drivers/kernelsu -name "patch_memory.c" -exec sed -i 's/_pud_to_phys(\*p4d)/_pud_to_phys(*(pud_t *)p4d)/g; s/_pud_to_phys(\*p4d)/_pud_to_phys(*(pud_t *)p4d)/g' {} + || true
+          sed -i 's/static int path_umount/int path_umount/g' fs/namespace.c || true
           grep -q 'ksu_handle_devpts' drivers/kernelsu/compat/kernel_compat.c || printf '\nstruct inode;\nvoid ksu_handle_devpts(struct inode *inode) {}\n' >> drivers/kernelsu/compat/kernel_compat.c || true
-          if [ ! -f fs/susfs.c ]; then
-            git clone --depth=1 -b kernel-5.10 https://gitlab.com/simonpunk/susfs4ksu.git /tmp/susfs4ksu || true
-            if [ -d /tmp/susfs4ksu/kernel_patches ]; then
-              cp -rf /tmp/susfs4ksu/kernel_patches/fs/* fs/ || true
-              cp -rf /tmp/susfs4ksu/kernel_patches/include/linux/* include/linux/ || true
-              patch -p1 --forward < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-5.10.patch || true
-            fi
+          if [ -f fs/susfs.c ] && [ -f drivers/kernelsu/Kconfig ]; then
+            cat << 'KSU_EOF' >> drivers/kernelsu/Kconfig
+
+menu "SUSFS in KernelSU"
+config KSU_SUSFS
+	bool "KernelSU addon - SUSFS"
+	depends on KSU
+	default y
+
+config KSU_SUSFS_SUS_PATH
+	bool "Enable to hide suspicious path"
+	depends on KSU_SUSFS
+	default y
+
+config KSU_SUSFS_SUS_MOUNT
+	bool "Enable to hide suspicious mounts"
+	depends on KSU_SUSFS
+	default y
+
+config KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT
+	bool "Enable to hide KSU default mounts automatically"
+	depends on KSU_SUSFS_SUS_MOUNT
+	default y
+
+config KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT
+	bool "Enable to hide suspicious bind mounts automatically"
+	depends on KSU_SUSFS_SUS_MOUNT
+	default y
+
+config KSU_SUSFS_SUS_KSTAT
+	bool "Enable to spoof suspicious kstat"
+	depends on KSU_SUSFS
+	default y
+
+config KSU_SUSFS_SUS_OVERLAYFS
+	bool "Enable to hide overlayfs"
+	depends on KSU_SUSFS
+	default y
+
+config KSU_SUSFS_TRY_UMOUNT
+	bool "Enable to use ksu's try_umount"
+	depends on KSU_SUSFS
+	default y
+
+config KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT
+	bool "Enable to add bind mounts to try_umount automatically"
+	depends on KSU_SUSFS_TRY_UMOUNT
+	default y
+
+config KSU_SUSFS_SPOOF_UNAME
+	bool "Enable to spoof uname"
+	depends on KSU_SUSFS
+	default y
+
+config KSU_SUSFS_ENABLE_LOG
+	bool "Enable logging suspicious activity"
+	depends on KSU_SUSFS
+	default y
+
+config KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
+	bool "Enable to automatically hide ksu and susfs symbols from /proc/kallsyms"
+	depends on KSU_SUSFS
+	default y
+
+config KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
+	bool "Enable to spoof /proc/bootconfig or /proc/cmdline"
+	depends on KSU_SUSFS
+	default y
+
+config KSU_SUSFS_OPEN_REDIRECT
+	bool "Enable to redirect a path to be opened with another path"
+	depends on KSU_SUSFS
+	default y
+
+config KSU_SUSFS_SUS_SU
+	bool "Enable SUS-SU in runtime"
+	depends on KSU_SUSFS
+	default y
+endmenu
+KSU_EOF
           fi
 
       - name: Install Dependencies
@@ -46,39 +119,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev clang lld llvm python3 python-is-python3 cpio
 
-      - name: Configure Kernel (HyperOS/MIUI vili + KSU-Next + SUSFS + A17 + eBPF)
+      - name: Configure Kernel (Working Vili Defconfig + KSU-Next + SUSFS + A17 + eBPF)
         run: |
           rm -rf out
           mkdir -p out
-          ARCH=arm64 scripts/kconfig/merge_config.sh -O out \
-            arch/arm64/configs/vendor/lahaina-QGKI.config \
-            arch/arm64/configs/vili_defconfig
+          cp arch/arm64/configs/vili_defconfig out/.config
           ./scripts/config --file out/.config \
-            --set-str LOCALVERSION "-NEXTGEN-HyperOS" \
+            --set-str LOCALVERSION "-NEXTGEN" \
             -d LOCALVERSION_AUTO \
-            -e MACH_XIAOMI_VILI \
-            -e QCOM_SCM \
-            -d MACH_XIAOMI_VENUS \
-            -d BQ_FG_1S \
-            -e QTI_BATTERY_CHARGER \
-            -e SND_SOC_CS35L41 \
-            -e TOUCHSCREEN_FTS \
-            -d TOUCHSCREEN_FOCALTECH \
-            -d TOUCHSCREEN_FOCALTECH_TOUCH \
-            -d TOUCHSCREEN_FTS_MI \
-            -d SENSORS_QTI_AMOLED_CCM \
-            -d QCOM_FSA4480_I2C \
-            -d BUILD_ARM64_APPENDED_DTB_IMAGE \
-            -d QCOM_MINIDUMP \
-            -d MSM_MINIDUMP
-          ./scripts/config --file out/.config \
-            -d MACH_XIAOMI_VENUS \
-            -d BQ_FG_1S \
-            -d SENSORS_QTI_AMOLED_CCM \
-            -d QCOM_FSA4480_I2C \
-            -d BUILD_ARM64_APPENDED_DTB_IMAGE \
-            -d QCOM_MINIDUMP \
-            -d MSM_MINIDUMP \
             -e KSU \
             -e KSU_SUSFS \
             -e KSU_SUSFS_SUS_PATH \
@@ -94,6 +142,7 @@ jobs:
             -e KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS \
             -e KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
             -e KSU_SUSFS_OPEN_REDIRECT \
+            -e KSU_SUSFS_SUS_SU \
             -e USERFAULTFD \
             -e HAVE_ARCH_USERFAULTFD_MINOR \
             -e ANDROID_BINDERFS \
@@ -126,20 +175,14 @@ jobs:
             -e CGROUP_BPF \
             -e NET_CLS_BPF \
             -e NET_ACT_BPF \
-            -e MIHW \
-            -e MILLET_CORE \
-            -e MILLET_HS \
-            -e MILLET_PKG \
-            -e MILLET_CGROUP \
-            -d DEBUG_INFO \
-            -d DEBUG_KERNEL
+            -e BPF_EVENTS
           sed -i '/focaltech_touch/d' drivers/input/touchscreen/Makefile || true
           sed -i 's|#include "core.h"|#include "../../../drivers/pinctrl/core.h"|g; s|#include "pinctrl-utils.h"|#include "../../../drivers/pinctrl/pinctrl-utils.h"|g' techpack/audio/soc/pinctrl-wcd.c techpack/audio/soc/pinctrl-lpi.c || true
           sed -i 's|#include <soc/internal.h>|#include "../../../drivers/base/regmap/internal.h"|g' techpack/audio/soc/regmap-swr.c || true
           make O=out ARCH=arm64 LLVM=1 olddefconfig
-          echo '================ VERIFYING ALL CONFIGS (=y) ================'
-          grep -E '^CONFIG_(KSU|KSU_SUSFS|KSU_SUSFS_SPOOF_UNAME|KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG|USERFAULTFD|EROFS_FS|F2FS_FS|OVERLAY_FS|TMPFS_XATTR|BPF|BPF_SYSCALL|BPF_JIT|CGROUP_BPF|MACH_XIAOMI_VILI|MIHW|MILLET)=' out/.config || true
-          echo '============================================================'
+          echo "========= VERIFYING ALL CONFIGS (+y) ========="
+          grep -E "^CONFIG_(LOCALVERSION|KSU|KSU_SUSFS|KSU_SUSFS_SPOOF_UNAME|KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG|QTI_BATTERY_CHARGER|QCOM_SCM|USERFAULTFD|EROFS_FS|F2FS_FS|OVERLAY_FS|TMPFS_XATTR|BPF|BPF_SYSCALL|BPF_JIT|CGROUP_BPF)=" out/.config || true
+          echo "=============================================="
 
       - name: Compile Kernel Image
         run: |
@@ -152,9 +195,10 @@ jobs:
             LLVM_IAS=1
           test -f out/arch/arm64/boot/Image || (echo "ERROR: Image not generated!" && exit 1)
 
-      - name: Package Single Direct Flashable Zip (RED dtb + dtbo)
+      - name: Package Image-Only Flashable Zip (Safe for vendor_boot & TWRP)
         run: |
-          cp -f out/arch/arm64/boot/Image AnyKernel3_RED/Image
+          rm -f AnyKernel3_RED/Image AnyKernel3_RED/dtb AnyKernel3_RED/dtbo.img
+          cp out/arch/arm64/boot/Image AnyKernel3_RED/Image
           cd AnyKernel3_RED && zip -r9 ../NEXTGEN-Miyume-Vili-HyperOS-KSU-Next-SUSFS-A17.zip * -x "*.git*"
           cd .. && ls -lh NEXTGEN-Miyume-Vili-HyperOS-KSU-Next-SUSFS-A17.zip
 

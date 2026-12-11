@@ -1270,8 +1270,8 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 	 * else: globally changing UTS_RELEASE would also change module vermagic
 	 * and userspace feature selection unrelated to BPF.
 	 */
-	if (!strcmp(current->comm, "netbpfload")) {
-		strscpy(tmp.release, "5.10.199-dsu-bpf-compat",
+	if (!strcmp(current->comm, "bpfloader") || !strcmp(current->comm, "netbpfload")) {
+		strscpy(tmp.release, "5.10.210-android13-4-00001-gnextgen",
 			sizeof(tmp.release));
 	}
 	up_read(&uts_sem);
