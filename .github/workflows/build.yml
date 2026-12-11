@@ -56,6 +56,16 @@ jobs:
           rm -rf out
           mkdir -p out
           cp arch/arm64/configs/vili_defconfig out/.config
+          scripts/config --file out/.config \
+            -d CFI_CLANG -d CFI_PERMISSIVE -d SHADOW_CALL_STACK -d ARM64_PTR_AUTH -d RELR \
+            -e USERFAULTFD -e LRU_GEN -e LRU_GEN_ENABLED \
+            -e F2FS_FS_COMPRESSION -e F2FS_FS_LZ4 -e F2FS_FS_LZ4HC \
+            -e DEVTMPFS -e DEVTMPFS_MOUNT -e BPF_STREAM_PARSER -e EXFAT_FS \
+            -e BQ2597X -e UFSGKI -e MI_UFS_FFU -e UFS_WB -e DRM_MSM
+          sed -i '/CONFIG_RELR/d' out/.config && echo '# CONFIG_RELR is not set' >> out/.config
+          sed -i '/CONFIG_CFI_CLANG/d' out/.config && echo '# CONFIG_CFI_CLANG is not set' >> out/.config
+          sed -i '/CONFIG_SHADOW_CALL_STACK/d' out/.config && echo '# CONFIG_SHADOW_CALL_STACK is not set' >> out/.config
+          sed -i '/CONFIG_ARM64_PTR_AUTH/d' out/.config && echo '# CONFIG_ARM64_PTR_AUTH is not set' >> out/.config
           ./scripts/config --file out/.config \
             --set-str LOCALVERSION "-NEXTGEN" \
             -d LOCALVERSION_AUTO \
