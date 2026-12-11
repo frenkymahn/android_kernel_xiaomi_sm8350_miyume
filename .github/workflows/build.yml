@@ -154,10 +154,9 @@ jobs:
 
       - name: Package Image-Only Flashable Zip (Safe for vendor_boot & TWRP)
         run: |
-          rm -f AnyKernel3_RED/Image AnyKernel3_RED/dtb AnyKernel3_RED/dtbo.img
+          rm -f AnyKernel3_RED/Image
           cp out/arch/arm64/boot/Image AnyKernel3_RED/Image
-          find out/arch/arm64/boot/dts -name '*.dtb' -exec cat {} + > AnyKernel3_RED/dtb || true
-          [ -s AnyKernel3_RED/dtb ] || rm -f AnyKernel3_RED/dtb
+          
           cd AnyKernel3_RED && zip -r9 ../NEXTGEN-Miyume-Vili-HyperOS-KSU-Next-SUSFS-A17.zip * -x "*.git*"
           cd .. && ls -lh NEXTGEN-Miyume-Vili-HyperOS-KSU-Next-SUSFS-A17.zip
 
